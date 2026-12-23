@@ -1,157 +1,135 @@
-# Inventario TM: inventario con identificación facial
+# Inventario TM
 
-Sistema de inventario y ventas en el que **cada acceso y cada acción sensible se confirma con el rostro** de la persona (reconocimiento facial con IA en el navegador).
+Sistema web de inventario y ventas con autenticación facial. El frontend está hecho con React y el backend con Java Spring Boot; los datos se almacenan en PostgreSQL.
 
-**App publicada:** https://inventario-tm-nu.vercel.app (API: https://inventario-tm-api.vercel.app)
+**Aplicación publicada:** https://inventario-tm-nu.vercel.app
 
-- **Frontend:** React 19 + Vite + React Router (`frontend/`)
-- **Backend:** Node.js + Express 5 + Prisma (`backend/`)
-- **Base de datos:** PostgreSQL en [Neon](https://neon.com)
-- **IA:** [`@vladmandic/face-api`](https://github.com/vladmandic/face-api): detección, 68 puntos faciales y embeddings de 128 valores
-- **Despliegue:** Vercel (dos proyectos: backend y frontend)
+- **Frontend:** React 19, Vite y React Router (`frontend/`).
+- **Backend:** Java 21, Spring Boot y Maven (`backend-spring/`).
+- **Base de datos:** PostgreSQL, compatible con Neon.
+- **Reconocimiento facial:** `@vladmandic/face-api` en el navegador; el servidor compara los embeddings numéricos.
+- **Escáner de productos:** modelo TensorFlow.js entrenado con Teachable Machine.
 
-## Cómo funciona el acceso
+## Inicio local
 
-1. **Primer uso:** si no hay usuarios, la página de login pide crear la cuenta de **Administrador** y registrar su rostro (5 capturas guiadas).
-2. **Alta de empleados:** el admin ingresa nombres, correo y rol (sin cámara). El sistema genera una **contraseña aleatoria** que se muestra una sola vez para entregarla al empleado. Si alguien la olvida, **Restablecer contraseña** genera una nueva y borra su rostro registrado para que lo vuelva a escanear.
-3. **Primer ingreso del empleado:** correo y contraseña → **registro facial obligatorio** → crear su propia contraseña.
-4. **Ingresos siguientes**, de dos formas:
-   - **Solo con el rostro** ("Ingresar con mi rostro"): el sistema **identifica** a la persona comparando su rostro con todos los registrados (1:N) y entra si la mejor coincidencia supera el umbral.
-   - **Con correo y contraseña**: entra directo. Tras 3 contraseñas incorrectas, la cuenta se bloquea 5 minutos.
-5. **Acciones sensibles** (cambiar precios, mermas, ajustes, anular ventas, gestionar usuarios y roles, cambiar el umbral): se vuelve a pedir el rostro. El permiso dura 2 minutos y sirve para una sola acción.
+### Requisitos
 
-**Sesiones:** el token de sesión (JWT en una cookie `httpOnly`) dura **8 horas** y lleva el id de una fila de la tabla `sesiones`. Solo es válido mientras esa sesión esté **activa** y no haya expirado:
+- JDK 21.
+- Maven 3.6.3 o posterior.
+- Node.js 20 o posterior y npm.
+- Acceso a una base PostgreSQL.
 
-- Al iniciar sesión, las sesiones anteriores de la misma cuenta pasan a inactivas (`NUEVA_SESION`): cada cuenta tiene una sola sesión activa.
-- Al cerrar sesión, la sesión pasa a inactiva (`LOGOUT`): el token deja de servir aunque alguien lo haya copiado.
-- El middleware `authenticate` valida el token contra la base de datos en cada petición protegida. Además, el frontend llama a `GET /api/auth/validar` cada vez que se cambia de módulo; si la sesión ya no es válida, avisa el motivo y vuelve al login.
+### Configurar el backend
 
-El navegador solo envía **vectores numéricos** (embeddings), nunca video. El servidor compara, decide con el umbral configurable (80 % por defecto) y guarda cada intento con sus métricas: similitud, calidad, tiempo y resultado por fotograma. Los embeddings se guardan **cifrados con AES-256-GCM**.
+Crea `backend-spring/.env` con las credenciales de PostgreSQL y las claves de la aplicación. El archivo se carga automáticamente al iniciar Spring Boot y no debe incluirse en Git.
+
+```properties
+SPRING_DATASOURCE_URL=jdbc:postgresql://HOST:5432/BASE?sslmode=require
+SPRING_DATASOURCE_USERNAME=USUARIO
+SPRING_DATASOURCE_PASSWORD=CLAVE
+JWT_SECRET=CLAVE_SECRETA_JWT
+FACE_ENCRYPTION_KEY=CLAVE_CIFRADO_FACIAL
+PORT=8080
+```
+
+Usa el formato JDBC para `SPRING_DATASOURCE_URL` (no `postgresql://`). Para Neon, configura el host, usuario y contraseña de la conexión PostgreSQL. Conserva las claves existentes si necesitas compatibilidad con los tokens o embeddings ya almacenados.
+
+Inicia el backend desde la raíz del repositorio:
+
+```bash
+cd backend-spring\
+mvn spring-boot:run
+```
+
+La API queda disponible en `http://localhost:8080`. Spring valida el esquema existente (`ddl-auto=validate`); no crea ni modifica tablas al iniciar.
+
+### Iniciar el frontend
+
+En otra terminal, desde la raíz del repositorio:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abre `http://localhost:5173`. Vite envía las rutas `/api` y `/uploads` al backend Spring Boot en `http://localhost:8080`.
+
+## Acceso y sesiones
+
+1. **Primer uso:** si no hay usuarios, la página de login permite crear la cuenta de Administrador y registrar su rostro con cinco capturas guiadas.
+2. **Alta de empleados:** el administrador registra nombre, correo y rol. Se genera una contraseña aleatoria que se muestra una sola vez. Restablecer la contraseña genera otra y borra el rostro registrado para que el empleado vuelva a escanearlo.
+3. **Primer ingreso del empleado:** inicia con correo y contraseña, registra su rostro y crea una contraseña propia.
+4. **Ingresos posteriores:** puede ingresar con correo y contraseña o con el rostro. Tras tres contraseñas incorrectas, la cuenta se bloquea durante cinco minutos.
+5. **Acciones sensibles:** operaciones como cambiar precios, registrar mermas o ajustes, anular ventas y administrar usuarios requieren verificación facial. La autorización dura dos minutos y permite una acción.
+
+El navegador envía embeddings numéricos, no video. Los embeddings se cifran con AES-256-GCM. El JWT de sesión se guarda en una cookie `httpOnly`, dura ocho horas y se valida contra la sesión activa en la base de datos. Cada cuenta puede tener una sola sesión activa.
 
 ## Roles y módulos
 
-El acceso se define **por módulo**, y el administrador crea y edita roles desde el panel.
+Los permisos se configuran por módulo. El administrador puede crear y editar roles desde el panel.
 
 | Rol inicial | Módulos |
 |---|---|
-| Administrador (de sistema, no editable) | Todos |
-| Almacenero | Dashboard, Productos, Inventario, Proveedores |
-| Vendedor | Dashboard, Ventas |
+| Administrador (protegido) | Todos |
+| Almacenero | Dashboard, Productos, Inventario y Proveedores |
+| Vendedor | Dashboard y Ventas |
 
-Módulos: Dashboard · Productos (y categorías) · Inventario (kardex) · Proveedores · Ventas · Usuarios y roles · Verificaciones · Configuración. Todos los usuarios tienen además **Mi perfil**: datos, foto de perfil y contraseña.
+Módulos disponibles: Dashboard, Productos y categorías, Inventario (kardex), Proveedores, Ventas, Usuarios y roles, Verificaciones y Configuración. Todos los usuarios tienen acceso a Mi perfil para administrar sus datos, foto y contraseña.
 
-## Interfaz
+## Interfaz y reportes
 
-- **Login:** escena isométrica animada (SVG) a la izquierda y la tarjeta de acceso con forma de caja a la derecha. Es responsive.
-- **Indicador de carga global:** si una petición a la API tarda más de 250 ms, aparece una caja animada en el centro de la pantalla, en todos los módulos y acciones.
-- **Exportar a PDF y Excel** en Productos, Inventario (kardex), Ventas, Proveedores, Usuarios y Verificaciones. Se exportan todos los registros que cumplen los filtros activos, no solo la página visible (`jspdf` + `jspdf-autotable` y `exceljs`, cargados solo al exportar).
-- Iconos de [`lucide-react`](https://lucide.dev); logo y favicon propios (`shared/ui/Logo.jsx`, `public/favicon.svg`).
+- El login presenta una escena isométrica animada y una tarjeta de acceso; la interfaz es adaptable a móviles.
+- Un indicador global aparece cuando una petición tarda más de 250 ms.
+- Productos, Inventario, Ventas, Proveedores, Usuarios y Verificaciones permiten exportar a PDF y Excel. Las exportaciones respetan los filtros activos e incluyen todos los resultados filtrados.
+- La interfaz usa iconos de `lucide-react` y un logo propio.
 
-## Escáner de productos en Ventas (Teachable Machine)
+## Escáner de productos
 
-En **Ventas → Nueva venta**, el botón **Escanear producto** abre la cámara: el vendedor muestra el artículo y, si el modelo lo reconoce con 85 % de confianza o más durante un momento, se agrega al carrito (respetando el stock). También puede desactivarse el agregado automático para confirmar cada producto.
+En **Ventas → Nueva venta**, el botón **Escanear producto** abre la cámara. Cuando el modelo reconoce un producto con al menos 85 % de confianza, lo agrega al carrito respetando el stock. También se puede desactivar el agregado automático para confirmar cada producto.
 
-**Modelo incluido:** `frontend/public/modelos/productos/` trae un modelo ya entrenado con 10 productos (auriculares AUD-001, mochila ACC-001, gorra ACC-002, lentes ACC-004, agua San Luis BEB-001, Coca-Cola BEB-002, celular TEC-006, mouse TEC-004, taza HOG-001 y cuaderno UTI-001) más `Fondo`. Se entrenó con la imagen del catálogo y con fotos reales libres de Wikimedia Commons, con la misma arquitectura y formato que exporta Teachable Machine (MobileNet v2 0.35 + capa de clasificación). Acierta alrededor del 84 % con fotos reales que no vio al entrenar. El resto de productos se agrega al carrito con el buscador.
+El modelo incluido está en `frontend/public/modelos/productos/`. Contiene diez productos identificados por SKU y una clase `Fondo`. El resto de los productos se puede agregar con el buscador.
 
-**Archivos del modelo** (formato TensorFlow.js que exporta Teachable Machine):
+Para reemplazar o ampliar el modelo con [Teachable Machine](https://teachablemachine.withgoogle.com/train/image):
 
-- `model.json`: estructura de la red neuronal y el índice de sus pesos.
-- `metadata.json`: nombres de las clases en orden; cada clase se llama como el **SKU** del producto, así el resultado se conecta directo con el catálogo.
-- `weights.bin`: los pesos aprendidos (~2,2 MB).
+1. Crea una clase por producto y usa su SKU exacto como nombre; añade también una clase `Fondo`.
+2. Graba entre 150 y 300 imágenes por clase, variando ángulos, distancias e iluminación.
+3. Entrena y prueba el modelo.
+4. Exporta como TensorFlow.js y copia `model.json`, `metadata.json` y `weights.bin` a `frontend/public/modelos/productos/`.
 
-`features/ventas/escaner/modeloProductos.js` los carga con `tf.loadLayersModel` y clasifica cada fotograma (recorte cuadrado de 224×224, como Teachable Machine); `EscanerProducto.jsx` promedia las lecturas y agrega el producto al carrito.
-
-Para entrenarlo con productos reales en [Teachable Machine](https://teachablemachine.withgoogle.com/train/image) (proyecto de imagen estándar):
-
-1. Una clase por producto, **con el SKU exacto como nombre** (por ejemplo `AUD-001`), más una clase **`Fondo`** con la cámara sin ningún producto.
-2. En cada clase, grabar con la cámara web unas 150–300 imágenes: distintos ángulos, distancias y luz, y con la mano sosteniendo el producto.
-3. **Entrenar modelo** y probarlo en la vista previa.
-4. **Exportar modelo → TensorFlow.js → Descargar** y copiar `model.json`, `metadata.json` y `weights.bin` en `frontend/public/modelos/productos/`.
-
-Al agregar un producto nuevo al catálogo hay que añadir su clase, volver a entrenar y reemplazar esos archivos (conviene guardar el proyecto de Teachable Machine para no empezar de cero). El modelo se ejecuta en el navegador con el TensorFlow.js que ya incluye face-api; el código está en `frontend/src/features/ventas/escaner/`.
+Al añadir productos al catálogo, actualiza también las clases del modelo si quieres reconocerlos con la cámara. El código del escáner está en `frontend/src/features/ventas/escaner/`.
 
 ## Reglas de inventario
 
-- El **stock nunca se edita directamente**: solo cambia mediante movimientos del **kardex** (entrada, venta, devolución, merma, ajuste). El movimiento y el stock se guardan en la misma transacción.
-- La base de datos impide el stock negativo y los movimientos incoherentes (restricciones `CHECK`).
-- Productos, proveedores y ventas **no se borran**: se desactivan o se anulan, para conservar el historial.
+- El stock solo cambia mediante movimientos del kardex: entrada, venta, devolución, merma o ajuste. El movimiento y el stock se guardan en la misma transacción.
+- La base de datos impide el stock negativo y los movimientos incoherentes mediante restricciones.
+- Productos, proveedores y ventas se desactivan o anulan para conservar el historial.
 
-## Arquitectura
+## Backend Spring Boot
 
-```
-backend/
-├── prisma/
-│   ├── schema.prisma             modelo de datos (14 tablas, incluida sesiones)
-│   ├── migrations/               historial de cambios de la base de datos
-│   ├── seed.js                   módulos y roles iniciales
-│   └── demo.js                   datos de demostración
-└── src/
-    ├── config/env.js             configuración validada al arrancar
-    ├── shared/
-    │   ├── domain/               reglas puras: biometría, seguridad, acciones, fechas
-    │   ├── errors/               errores tipados → HTTP
-    │   ├── http/                 validación (zod), cookies, middlewares de sesión/módulo/admin/rostro
-    │   └── infrastructure/       Prisma, cifrado, contraseñas, almacenamiento de imágenes
-    ├── modules/<módulo>/
-    │   ├── application/          casos de uso (no conocen Express ni Prisma)
-    │   ├── infrastructure/       repositorios Prisma
-    │   └── http/                 rutas + esquemas de validación
-    ├── modules/auth/
-    │   ├── application/          LoginService, SesionService (sesiones con estado), VerificadorFacial…
-    │   └── infrastructure/       JwtTokenService, PrismaSesionRepository, PrismaRostroRepository
-    ├── container.js              único lugar donde se conectan las dependencias
-    └── app.js                    crea la app (local: server.js · Vercel: api/index.js)
+El backend vive en `backend-spring/`, usa Java 21, Spring Boot, Spring Data JPA y PostgreSQL, y valida el esquema existente sin aplicar migraciones automáticas.
 
+Incluye autenticación y sesiones, verificación facial para acciones sensibles, categorías y productos. Las rutas de autenticación mantienen las cookies `sesion` y `pre_sesion`. Las categorías se exponen mediante:
+
+- `GET /api/categorias?inactivas=true|false`: lista categorías; por defecto, solo activas.
+- `POST /api/categorias`: crea una categoría con `{"nombre":"Bebidas"}`.
+- `PATCH /api/categorias/{id}`: actualiza `nombre`, `activo` o ambos.
+
+Productos conserva paginación y filtros por texto, categoría, estado y stock bajo; también ofrece opciones de categoría y proveedor, alta con stock inicial en kardex, edición y control facial para cambios de precio o estado.
+
+## Estructura del repositorio
+
+```text
+backend-spring/                 API Java Spring Boot
+  src/main/java/                aplicación, rutas, servicios y persistencia
+  src/main/resources/           configuración Spring
+  uploads/                      archivos locales del backend
 frontend/
-├── public/modelos/productos/     modelo del escáner (Teachable Machine): model.json · metadata.json · weights.bin
-└── src/
-    ├── app/                      router y registro de módulos (modulos.js)
-    ├── features/<módulo>/        api.js · hooks · componentes · página
-    ├── features/auth/            login, AuthContext y validación de la sesión al cambiar de módulo
-    ├── features/ventas/escaner/  escáner de productos: cámara, carga del modelo y clasificación
-    ├── lib/face/                 cámara, captura y escaneo facial
-    └── shared/                   cliente HTTP, hooks y componentes de interfaz
+  public/modelos/productos/     modelo del escáner (JSON, metadatos y pesos)
+  src/app/                      router y registro de módulos
+  src/features/                 módulos de la aplicación
+  src/lib/face/                 cámara y reconocimiento facial
+  src/shared/                   cliente HTTP y componentes compartidos
 ```
 
-Principios: cada capa depende de abstracciones inyectadas (repositorios, servicios), no de implementaciones. Agregar un módulo es crear su carpeta y registrarlo en `container.js` (backend) y en `modulos.js` (frontend).
-
-## Desarrollo local
-
-Requisitos: Node.js 20 o superior y una base de datos en Neon.
-
-```bash
-# Backend
-cd backend
-cp .env.example .env          # completa las credenciales de Neon y las claves
-npm install
-npm run db:deploy             # crea las tablas
-npm run db:seed               # módulos, roles y configuración
-npm run dev                   # http://localhost:3000
-
-# Frontend (otra terminal)
-cd frontend
-npm install
-npm run dev                   # http://localhost:5173
-```
-
-Después de crear la cuenta de administrador puedes cargar productos de ejemplo con `npm run db:demo` (en `backend/`).
-
-| Script (backend) | Qué hace |
-|---|---|
-| `npm run dev` | API con recarga automática |
-| `npm run db:deploy` | Aplica las migraciones pendientes |
-| `npm run db:seed` | Datos base (se puede repetir sin duplicar) |
-| `npm run db:demo` | Productos, categorías y proveedor de ejemplo |
-| `npm run db:studio` | Ver y editar los datos en el navegador |
-
-## Despliegue en Vercel
-
-Se usan **dos proyectos de Vercel** desde el mismo repositorio. El frontend redirige `/api/*` al backend, así que el navegador ve un solo dominio y las cookies de sesión funcionan sin CORS.
-
-1. **Backend**: Root Directory `backend`.
-   - Variables: `DATABASE_URL`, `DATABASE_URL_POOLED`, `JWT_SECRET`, `FACE_ENCRYPTION_KEY`.
-   - En *Storage* crea un **Blob store** y conéctalo al proyecto (agrega `BLOB_READ_WRITE_TOKEN`). Ahí se guardan las fotos de productos, perfiles y registro facial.
-2. **Frontend**: Root Directory `frontend` (framework Vite).
-   - `frontend/vercel.json` redirige `/api/*` a `https://inventario-tm-api.vercel.app`; si el backend cambia de dominio, actualízalo ahí.
-
-La cámara requiere **HTTPS**; Vercel lo da por defecto, así que el sistema funciona en el celular.
+En desarrollo, el frontend y el backend se ejecutan por separado. El frontend usa el proxy de Vite definido en `frontend/vite.config.js` para enviar `/api` y `/uploads` al puerto `8080`.
