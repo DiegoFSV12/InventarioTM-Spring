@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="cuerpo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a1d12"/><stop offset=".5" stop-color="#5a2d1a"/><stop offset="1" stop-color="#2c140c"/></linearGradient></defs><rect width="200" height="200" fill="#f1f4fb"/><ellipse cx="100" cy="176" rx="50" ry="7" fill="#141d33" opacity=".08"/>
+<rect x="88" y="16" width="24" height="16" rx="4" fill="#d3121b"/>
+<path d="M90 32h20v10c0 8 18 16 18 30v92c0 6-4 10-10 10H82c-6 0-10-4-10-10V72c0-14 18-22 18-30z" fill="url(#cuerpo)"/>
+<rect x="72" y="104" width="56" height="38" fill="#e3141e"/>
+<path d="M76 128c16-10 32-10 48-4" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+<rect x="82" y="112" width="30" height="7" rx="3.5" fill="#fff" opacity=".9"/>
+<rect x="80" y="58" width="6" height="40" rx="3" fill="#fff" opacity=".35"/></svg>

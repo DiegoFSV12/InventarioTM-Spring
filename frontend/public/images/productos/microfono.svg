@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><pattern id="rejilla" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#59627f" stroke-width="1.2"/></pattern></defs><rect width="200" height="200" fill="#f1f4fb"/><ellipse cx="100" cy="170" rx="62" ry="8" fill="#141d33" opacity=".08"/>
+<ellipse cx="100" cy="162" rx="40" ry="9" fill="#2b3550"/>
+<rect x="96" y="116" width="8" height="46" rx="3" fill="#3d4766"/>
+<path d="M70 82V96C70 114 130 114 130 96V82" fill="none" stroke="#3d4766" stroke-width="7" stroke-linecap="round"/>
+<rect x="76" y="30" width="48" height="84" rx="24" fill="#2b3550"/>
+<rect x="76" y="30" width="48" height="52" rx="24" fill="url(#rejilla)"/>
+<rect x="76" y="80" width="48" height="4" fill="#4361ee"/>
+<circle cx="100" cy="98" r="4" fill="#7dd3c0"/>
+<rect x="84" y="38" width="6" height="34" rx="3" fill="#fff" opacity=".18"/></svg>

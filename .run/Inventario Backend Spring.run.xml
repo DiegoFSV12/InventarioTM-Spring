@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Inventario Backend Spring" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.inventariotm.backend.InventarioBackendApplication" />
+    <module name="ProyectoInventarioTM" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend-spring" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

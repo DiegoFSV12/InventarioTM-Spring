@@ -1,0 +1,23 @@
+{
+  "tfjsVersion": "4.22.0",
+  "tmVersion": "2.4.10",
+  "packageVersion": "0.8.4",
+  "packageName": "@teachablemachine/image",
+  "timeStamp": "2026-12-04T15:26:52.047Z",
+  "userMetadata": {},
+  "modelName": "productos-inventario-tm",
+  "labels": [
+    "AUD-001",
+    "ACC-001",
+    "ACC-002",
+    "BEB-001",
+    "BEB-002",
+    "TEC-006",
+    "UTI-001",
+    "TEC-004",
+    "HOG-001",
+    "ACC-004",
+    "Fondo"
+  ],
+  "imageSize": 224
+}

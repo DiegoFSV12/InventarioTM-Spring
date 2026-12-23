@@ -1,0 +1,9 @@
+.idea/
+node_modules/
+.env
+.env.local
+.vercel/
+dist/
+uploads/
+backend-spring/target/
+backend/

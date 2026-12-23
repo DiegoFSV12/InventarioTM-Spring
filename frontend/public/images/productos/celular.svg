@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="pantalla" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#9b5de5"/></linearGradient></defs><rect width="200" height="200" fill="#f1f4fb"/><ellipse cx="100" cy="178" rx="46" ry="6" fill="#141d33" opacity=".08"/>
+<rect x="64" y="18" width="72" height="156" rx="14" fill="#1d2233"/>
+<rect x="69" y="26" width="62" height="140" rx="9" fill="url(#pantalla)"/>
+<rect x="90" y="30" width="20" height="5" rx="2.5" fill="#1d2233"/>
+<rect x="78" y="50" width="20" height="20" rx="5" fill="#fff" opacity=".85"/><rect x="102" y="50" width="20" height="20" rx="5" fill="#fff" opacity=".6"/>
+<rect x="78" y="76" width="20" height="20" rx="5" fill="#fff" opacity=".6"/><rect x="102" y="76" width="20" height="20" rx="5" fill="#fff" opacity=".85"/>
+<rect x="86" y="154" width="28" height="4" rx="2" fill="#fff" opacity=".7"/></svg>
